@@ -1,0 +1,12 @@
+sim.npz
+*.png
+*.jpg
+*.mp4
+*.wav
+*.log
+segs/
+chunks/
+DONE
+list.txt
+sizes.txt
+__pycache__/
