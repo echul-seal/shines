@@ -47,3 +47,16 @@ Rendered with 4 workers (8 left every segment stuck at its 48-byte header on thi
 - 1080p mp4: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/b6a23134-d9fe-43b9-80fe-3ce416fd7fd1.mp4
 - IPFS: ipfs://bafybeifzckqpgtfwzfmt5blsgs7w4zc2mi7ui75oratrme776pnchkuwhm
 - 65s still: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/0fa1524a-6ab6-4782-ac64-908e54e83ad1.jpg
+
+## v5: horizon and pillar seam (55-75s only)
+
+0-55s is identical to v4 (checked: max pixel diff 0 at t=54.9, 1920x1080). Only two things changed:
+
+- Horizon: the opening no longer paints a flat clipped white core. The gap is filled with the sky's own colour at the horizon, and the light is two stacked gaussians (`GLOW_A` 0.22 narrow, `GLOW_B` 0.14 wide) in a pearl/pink/lavender mix, so it rises and falls off softly above and below. Peak value at 65s drops from clipped 255 to about 237. The glitter on the water now eases in from the waterline instead of peaking on it, and the vertical soften widens with the opening (`VB`) so its edges never read as a band.
+- Pillar seam: the halo around the pillar had a hole with a hard edge at |u|=1 and cut off flat at the base. It is now smoothed across that edge and fades into the base with the same dissolve as the pillar, so there is no vertical seam where the pillar meets its reflection.
+
+v4 is kept as `render_v4.py`, v5 also as `render_v5.py`. Rendered with 4 workers via `resume.sh`.
+
+- 1080p mp4: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/0aaf11c8-592e-4054-8fcc-9ab4bd826dcb.mp4
+- IPFS: ipfs://bafybeihvxohek2oyyn6wj77blhewwlcdf5q7zfg2l2x3pgg7uhuor567ea
+- 68s still: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/efe28257-4977-44dd-a1d1-cdd01446ec7d.jpg

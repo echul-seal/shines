@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shines: a code-made film after Mariko Mori.  v1
+"""Shines: a code-made film after Mariko Mori.  v5
 Lights on a dark sea follow one rule (the swarmalator rule: each light moves and pulses;
 lights in step attract, any two repel up close, and they pull each other's pulse).
 Four numbers of that rule change over the film. Everything else is read off the lights:
@@ -99,6 +99,8 @@ DEEP = np.array([0.003, 0.012, 0.045], np.float32)
 PINK = np.array([1.0, 0.80, 0.90], np.float32)
 CYAN = np.array([0.55, 0.90, 1.0], np.float32)
 PEARL = np.array([1.0, 0.95, 0.97], np.float32)
+LAV = np.array([0.78, 0.66, 1.0], np.float32)
+GLOW_A = float(os.environ.get('GLOW_A', 0.22)); GLOW_B = float(os.environ.get('GLOW_B', 0.14)); VB = float(os.environ.get('VB', 0.45)); GF = float(os.environ.get('GF', 1.0)); WG = float(os.environ.get('WG', 0.35)); FR = float(os.environ.get('FR', 0.03))
 
 def sky_at(up, Xs, W, H, t, op):
     e = np.clip(up / (0.37 * H), 0, 2)
@@ -179,7 +181,7 @@ def frame(t, W, H):
     sea = sea + (sh * (0.10 + 0.30 * hn * hn + 0.12 * hn) * np.clip(near, 0, 1.2))[..., None] * pearl * 0.30
     # light from the opening, glittering on the water
     if op > 0:
-        sp = np.exp(-(Ys - (yh + g)) / (0.10 * H)) * (1 + 1.2 * hn)
+        sp = np.exp(-(Ys - (yh + g)) / (0.10 * H)) * (1 + 1.2 * hn) * (1 - np.exp(-(Ys - (yh + g)) / (0.025 * H)))  # v5: eases in from the water's edge instead of peaking on it
         sea = sea + (0.45 * op * sp * np.exp(-((Xr - W / 2) / (0.7 * W)) ** 2))[..., None] * PEARL
     wsea = np.clip(Ys - (yh + g) + 0.5, 0, 1)[..., None]
     img[ye:] += wsea * sea
@@ -190,11 +192,15 @@ def frame(t, W, H):
     wband = np.clip(1 - np.clip((yh - g) - Y[:, :1] + 0.5, 0, 1) - np.clip(Y[:, :1] - (yh + g) + 0.5, 0, 1), 0, 1)
     xprof = (0.75 + 0.25 * np.exp(-((Xs[:1] - W / 2) / (0.6 * W)) ** 2))
     if g > 0.5:
-        qq = np.clip(q / g, 0, 1)
-        core = 1.1 * np.sqrt(np.clip(1 - qq * qq, 0, 1)) + 0.30
-        fr = film(0.25 + 0.6 * (1 - qq[..., 0]))[:, None, :] * np.exp(-(1 - qq) * 5)[..., None] * 1.6
-        band = (core[..., None] * PEARL + fr) * xprof[..., None]
-        img += wband[..., None] * band
+        # v5: the gap holds the horizon's own colour, and the light is a soft lavender glow, not a flat white bar
+        hc = sky_at(np.zeros((1, 1), np.float32), np.full((1, 1), W / 2, np.float32), W, H, t, op)[0, 0]
+        img += (wband[..., None] * hc * GF) * xprof[..., None]
+        wg = WG * g + 0.012 * H
+        amp = float(smooth(g / (0.03 * H)))
+        core = GLOW_A * np.exp(-(q / wg) ** 2) + GLOW_B * np.exp(-(q / (2.5 * g + 0.03 * H)) ** 2)
+        cc = PEARL * 0.40 + PINK * 0.35 + LAV * 0.25
+        fr = film(0.30 + 0.5 * np.clip(q[:, 0] / wg, 0, 1))[:, None, :] * np.exp(-((q - g) / (0.9 * wg)) ** 2)[..., None] * FR
+        img += amp * (core[..., None] * cc + fr) * xprof[..., None]
     hair = 2.2 * float(ramp(t, 54, 62)) * np.exp(-q / (0.004 * H)) * (1 - min(g / 4, 1))
     sv = soft(t)
     hair = hair * (1 - 0.6 * sv)
@@ -264,7 +270,8 @@ def frame(t, W, H):
                 mist = np.exp(-((Xq - cx) / (2.6 * hw)) ** 2) * np.exp(-((Yq - base) / (0.16 * ht + 1)) ** 2)
                 GL[yb0:yb1, xb0:xb1] += (0.5 * ip * mist)[..., None] * (PEARL * 0.6 + PINK * 0.4)
                 _PL['layer'] = GL; _PL['sg'] = max(0.5, 0.6 * hw); _PL['sv'] = sv
-            halo = np.exp(-np.clip(np.abs(u) - 1, 0, None) * 1.2) * (1 - (np.abs(u) < 1)) * capv * (Yp <= base)
+            # v5: no hole with a hard edge at |u|=1, and it fades out into the base like the pillar does (the old one cut off flat there)
+            halo = np.exp(-np.clip(np.abs(u) - 1, 0, None) * 1.2) * smooth(np.abs(u)) * capv * dis * (Yp <= base)
             img[y0:y1, x0:x1] += (0.18 * ip * halo)[..., None] * col
             # reflection, broken by the ripples
             hrf = HNfull[y0:y1, x0:x1]
@@ -294,9 +301,9 @@ def frame(t, W, H):
         B = np.stack([gaussian_filter(img[..., c], sg) for c in range(3)], -1)
         B2 = np.stack([gaussian_filter(img[..., c], 2.5 * sg) for c in range(3)], -1)
         qv = np.abs(Y[:, :1] - yh)
-        wv = (sv * np.exp(-(qv / (g + 0.05 * H)) ** 2))[..., None]
+        wv = (sv * np.exp(-(qv / (1.8 * g + 0.05 * H)) ** 2))[..., None]
         from scipy.ndimage import gaussian_filter1d
-        V = gaussian_filter1d(img, 0.018 * H, axis=0)
+        V = gaussian_filter1d(img, 0.018 * H + VB * g, axis=0)  # v5: the soften grows with the opening, so its edges never read as a hard band
         img = img * (1 - wv) + V * wv
         dd = np.abs(Y[:, :1] - yb) / (0.12 * H)
         w1 = np.clip(dd, 0, 1)[..., None]; w2 = np.clip(dd - 1, 0, 1)[..., None]

@@ -30,7 +30,7 @@ wait_segs() { while [ "$(ls segs/s*.mp4 2>/dev/null | wc -l)" -lt 75 ]; do sleep
 wait_segs
 ls segs/s*.mp4 | sort | sed "s/^/file '/;s/$/'/" > list.txt
 $FF -y -loglevel error -f concat -safe 0 -i list.txt -i shines.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart shines.mp4
-for t in 65; do python3 render.py still $t 1920 1080 still_$t.png; python3 -c "from PIL import Image;Image.open('still_$t.png').convert('RGB').save('still_$t.jpg',quality=92)"; done
-stat -c '%n %s' shines.mp4 still_65.jpg > sizes.txt
+for t in 65 68; do python3 render.py still $t 1920 1080 still_$t.png; python3 -c "from PIL import Image;Image.open('still_$t.png').convert('RGB').save('still_$t.jpg',quality=92)"; done
+stat -c '%n %s' shines.mp4 still_65.jpg still_68.jpg > sizes.txt
 touch DONE
 exec sleep 100000
