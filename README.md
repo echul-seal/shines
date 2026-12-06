@@ -18,6 +18,10 @@ Everything else is read off the lights. The ripples on the sea are their pulses 
 
 Sound comes from the same simulation: each light is one voice on a harmonic series over D2 (73.42 Hz), its pitch bent by its own tempo and its loudness by its pulse, panned by its position. The sea is noise that thins as the lights agree. The pillar is a drone breathing with the shared phase; the opening adds high partials of the same series.
 
+## Watch
+- 1080p: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/d065d85e-8c4c-4a48-9e60-6d457749c90a.mp4
+- IPFS: https://gateway.pinata.cloud/ipfs/bafybeia5t7573qofwjlawx3xys24oxylyad3hu53pphljgrzxn6ofeauba
+
 ## Build
     python3 render.py stats              # sync / clustering numbers over time
     sh full.sh                           # 8 parallel chunks at 1920x1080, audio, mux
