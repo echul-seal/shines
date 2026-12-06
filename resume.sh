@@ -6,15 +6,14 @@ export PYTHONPATH=/home/sprite/.local/lib/python3.13/site-packages HOME=/home/sp
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PATH=/.sprite/bin:/home/sprite/.local/bin:$PATH
 FF=/home/sprite/.local/bin/ffmpeg
 if [ -f shines.mp4 ] && [ -f DONE ]; then exec sleep 100000; fi
-(while [ ! -f DONE ]; do curl -s -o /dev/null https://vm402.com/vms/c3c83209/meter; sleep 5; done) &
 mkdir -p segs
-for w in 0 1 2 3 4 5 6 7; do
+for w in 0 1 2 3; do
   python3 - $w > segs/w$w.log 2>&1 <<'EOF' &
 import sys, os, subprocess
 sys.path.insert(0, '.')
 import render as r
 w = int(sys.argv[1])
-for k in range(w, 75, 8):
+for k in range(w, 75, 4):
     out = f'segs/s{k:03d}.mp4'
     if os.path.exists(out): continue
     tmp = f'segs/tmp{k:03d}.mp4'
@@ -31,7 +30,7 @@ wait_segs() { while [ "$(ls segs/s*.mp4 2>/dev/null | wc -l)" -lt 75 ]; do sleep
 wait_segs
 ls segs/s*.mp4 | sort | sed "s/^/file '/;s/$/'/" > list.txt
 $FF -y -loglevel error -f concat -safe 0 -i list.txt -i shines.wav -c:v copy -c:a aac -b:a 256k -shortest -movflags +faststart shines.mp4
-for t in 20 32 52 63 71; do python3 render.py still $t 1920 1080 still_$t.png; python3 -c "from PIL import Image;Image.open('still_$t.png').convert('RGB').save('still_$t.jpg',quality=92)"; done
-stat -c '%n %s' shines.mp4 still_*.jpg > sizes.txt
+for t in 65; do python3 render.py still $t 1920 1080 still_$t.png; python3 -c "from PIL import Image;Image.open('still_$t.png').convert('RGB').save('still_$t.jpg',quality=92)"; done
+stat -c '%n %s' shines.mp4 still_65.jpg > sizes.txt
 touch DONE
 exec sleep 100000

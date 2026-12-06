@@ -82,6 +82,7 @@ TAPP = np.sort(rng0.uniform(1.5, 15.0, N))[rng0.permutation(N)]
 
 def cam_z(t): return 6.5 * smooth(t / DUR)
 def parting(t): return ramp(t, 61, 74) ** 1.4
+def soft(t): return float(ramp(t, 55, 60))
 
 def pillar_spot():
     X, TH, WW = sim()
@@ -109,6 +110,7 @@ def sky_at(up, Xs, W, H, t, op):
     return col * (0.8 + 0.3 * op)
 
 _G = {}
+_PL = {}
 def grid(W, H):
     if (W, H) not in _G:
         Y, Xs = np.mgrid[0:H, 0:W].astype(np.float32) + 0.5
@@ -160,6 +162,13 @@ def frame(t, W, H):
     damp = np.exp(-(KW * fp * 0.8) ** 2) * live
     calm = 1 - 0.65 * float(ramp(t, 56, 68))
     hn = np.tanh(0.8 * h * damp) * calm
+    sv = soft(t)
+    if sv > 0:
+        qx0, qz0 = pillar_spot()
+        rp0 = np.hypot(xw - qx0, zw - qz0)
+        fall = np.exp(-rp0 / 7.0)
+        hs = 0.55 * np.tanh(0.45 * h * damp) * calm * (0.35 + 0.65 * fall)
+        hn = hn * (1 - sv) + hs * sv
     sa = dy / np.sqrt(dy * dy + f * f)
     R = (0.02 + 0.98 * (1 - sa) ** 5)[..., None]
     refl = sky_at(np.maximum(dy * (1 + 0.07 * hn), 0), Xr, W, H, t, op)
@@ -187,7 +196,12 @@ def frame(t, W, H):
         band = (core[..., None] * PEARL + fr) * xprof[..., None]
         img += wband[..., None] * band
     hair = 2.2 * float(ramp(t, 54, 62)) * np.exp(-q / (0.004 * H)) * (1 - min(g / 4, 1))
+    sv = soft(t)
+    hair = hair * (1 - 0.6 * sv)
     img += (hair * xprof)[..., None] * PEARL
+    if sv > 0:
+        haze = sv * (0.28 * np.exp(-q / (0.020 * H)) + 0.10 * np.exp(-q / (0.08 * H))) * (1 - 0.7 * min(g / (0.05 * H), 1))
+        img += (haze * xprof)[..., None] * (PEARL * 0.6 + PINK * 0.25 + CYAN * 0.15)
 
     # the lights and their reflections
     for i in range(N):
@@ -226,18 +240,30 @@ def frame(t, W, H):
             hw = 0.38 * f / zr
             x0, x1 = max(0, int(cx - 4 * hw)), min(W, int(cx + 4 * hw) + 1)
             y0, y1 = max(0, int(top - 3 * hw)), min(H, int(base + (base - top) * 1.2) + 2)
+            if soft(t) > 0: x0, x1, y0, y1 = 0, W, 0, H
             Yp = Y[y0:y1, x0:x1]; Xp = Xs[y0:y1, x0:x1]
             u = (Xp - cx) / hw
             ht = max(base - top, 1.0)
             v = (Yp - top) / ht
-            edge = smooth((1.0 - np.abs(u)) / 0.25)
+            sv = soft(t)
+            edge = smooth((1.0 + 0.25 * sv - np.abs(u)) / (0.25 + 0.6 * sv))
             capv = smooth((Yp - top) / (0.35 * hw + 1))
-            a = edge * capv * (Yp <= base)
+            dis = smooth((base - Yp) / (0.30 * ht * sv + 1e-3)) if sv > 0 else 1.0
+            a = edge * capv * (Yp <= base) * dis
             irid = film(0.42 + 0.08 * np.sin(v * 9 - t * 0.5) + 0.04 * u)
             emit = (0.35 + 0.65 * np.exp(-u * u * 1.5)) * (0.55 + 0.45 * v) * (0.85 + 0.15 * np.sin(v * 40 + 0.0 * t) ** 2)
             col = PINK * 0.6 + PEARL * 0.4
             col = col * (0.7 + 0.3 * irid)
-            img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 - 0.55 * a[..., None]) + (a * emit * ip)[..., None] * col * 1.1
+            P = (a * emit * ip)[..., None] * col * 1.1
+            img[y0:y1, x0:x1] = img[y0:y1, x0:x1] * (1 - 0.55 * a[..., None]) + P * (1 - 0.15 * sv)
+            if sv > 0:
+                GL = np.zeros_like(img); GL[y0:y1, x0:x1] = P
+                xb0, xb1 = max(0, int(cx - 10 * hw)), min(W, int(cx + 10 * hw) + 1)
+                yb0, yb1 = max(0, int(base - 0.6 * ht)), min(H, int(base + 0.6 * ht) + 1)
+                Yq = Y[yb0:yb1, xb0:xb1]; Xq = Xs[yb0:yb1, xb0:xb1]
+                mist = np.exp(-((Xq - cx) / (2.6 * hw)) ** 2) * np.exp(-((Yq - base) / (0.16 * ht + 1)) ** 2)
+                GL[yb0:yb1, xb0:xb1] += (0.5 * ip * mist)[..., None] * (PEARL * 0.6 + PINK * 0.4)
+                _PL['layer'] = GL; _PL['sg'] = max(0.5, 0.6 * hw); _PL['sv'] = sv
             halo = np.exp(-np.clip(np.abs(u) - 1, 0, None) * 1.2) * (1 - (np.abs(u) < 1)) * capv * (Yp <= base)
             img[y0:y1, x0:x1] += (0.18 * ip * halo)[..., None] * col
             # reflection, broken by the ripples
@@ -245,18 +271,48 @@ def frame(t, W, H):
             ur = (Xp - cx - 0.6 * hw * hrf) / (1.3 * hw)
             vr = (Yp - base) / ht
             ar = smooth((1 - np.abs(ur)) / 0.4) * np.clip(1 - vr, 0, 1) ** 1.5 * (Yp > base) * (vr < 1)
+            if sv > 0:
+                ars = np.exp(-2.2 * ur * ur) * np.clip(1 - vr, 0, 1) ** 1.5 * smooth((Yp - base) / (0.12 * ht + 1))
+                ar = ar * (1 - sv) + ars * sv
             img[y0:y1, x0:x1] += (0.5 * ip * ar * (0.7 + 0.3 * hrf))[..., None] * col
+    if _PL.get('layer') is not None:
+        from scipy.ndimage import gaussian_filter, zoom
+        GL = _PL.pop('layer'); sg = _PL['sg']; svp = _PL['sv']
+        k = 4 if H >= 720 else 2
+        sm = GL[::k, ::k]
+        G1 = np.stack([gaussian_filter(sm[..., c], sg / k) for c in range(3)], -1)
+        G2 = np.stack([gaussian_filter(sm[..., c], 2.5 * sg / k) for c in range(3)], -1)
+        Gb = zoom(0.8 * G1 + 0.6 * G2, (H / sm.shape[0], W / sm.shape[1], 1), order=1)[:H, :W]
+        img = img + svp * Gb + (GL - np.clip(GL, 0, 0)) * 0 
+        # mist itself (unblurred part of layer minus pillar core) is soft already
+    sv = soft(t)
+    if sv > 0:
+        from scipy.ndimage import gaussian_filter
+        qx0, qz0 = pillar_spot()
+        yb = yh + CH * f / max(qz0 - cz, 1) + g
+        sg = 0.006 * H * sv
+        B = np.stack([gaussian_filter(img[..., c], sg) for c in range(3)], -1)
+        B2 = np.stack([gaussian_filter(img[..., c], 2.5 * sg) for c in range(3)], -1)
+        qv = np.abs(Y[:, :1] - yh)
+        wv = (sv * np.exp(-(qv / (g + 0.05 * H)) ** 2))[..., None]
+        from scipy.ndimage import gaussian_filter1d
+        V = gaussian_filter1d(img, 0.018 * H, axis=0)
+        img = img * (1 - wv) + V * wv
+        dd = np.abs(Y[:, :1] - yb) / (0.12 * H)
+        w1 = np.clip(dd, 0, 1)[..., None]; w2 = np.clip(dd - 1, 0, 1)[..., None]
+        img = img * (1 - w1) + (B * (1 - w2) + B2 * w2) * w1
     return img
 
 def finish(img, t, W, H):
     from scipy.ndimage import gaussian_filter, zoom
-    b = np.maximum(img - 0.55, 0)
+    sv = soft(t)
+    b = np.maximum(img - (0.55 - 0.08 * sv), 0)
     sm = b[::4, ::4]
     s1 = np.stack([gaussian_filter(sm[..., c], 2.0 * H / 1080 * 2 + 0.5) for c in range(3)], -1)
     s2 = np.stack([gaussian_filter(sm[..., c], 12.0 * H / 1080 * 2 + 1) for c in range(3)], -1)
     bl = 0.55 * s1 + 0.45 * s2
     bl = zoom(bl, (H / bl.shape[0], W / bl.shape[1], 1), order=1)[:H, :W]
-    img = img + 0.8 * bl
+    img = img + (0.8 + 0.25 * sv) * bl
     L = img.max(-1, keepdims=True) + 1e-6
     Lt = 1 - np.exp(-L * 1.25)
     out = img * (Lt / L)

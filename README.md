@@ -32,3 +32,18 @@ Pure numpy/scipy, rendered on a rented 8-core box (vm402), about 3s per 1080p fr
 - **v1** (render_v1.py): first pass. Ripples read as wobbly green-grey bands; sky reflection over-distorted; the opening was a blown white slab and the pillar a flat white bar.
 - **v2** (render_v2.py): reflection distortion cut, sheen moved to pearl/pink, pillar given banded frosted emission and thin-film colour, opening narrowed and dimmed.
 - **v3** (render.py, the cut): sea calms as the pillar rises; opening core dimmed further.
+
+## v4: softer ending (55-75s only)
+
+0-55s is byte-identical to v3 (checked: max pixel diff 0 at t=54.9). Everything below fades in with `soft(t)`, which is 0 before 55s.
+
+- Pillar: edge falloff widened (`1 + 0.25*sv - |u|` over `0.25 + 0.6*sv`), so it reads as frosted light, not a cut solid. Its draw window opens to the full frame once soft, so the bloom isn't clipped to a box.
+- Base: the reflection under the pillar blends to a gaussian column that fades in from the waterline, so the base dissolves into the sea instead of ending on a flat cut.
+- Horizon: a vertical gaussian blur (sigma 1.8% of height) weighted around the horizon line widens the haze, so the line opens into a glowing band.
+- Rings: blurred with a depth falloff, so they read as ripples receding into haze, not flat stripes.
+
+Rendered with 4 workers (8 left every segment stuck at its 48-byte header on this VM). v3 is kept as `render_v3.py`.
+
+- 1080p mp4: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/b6a23134-d9fe-43b9-80fe-3ce416fd7fd1.mp4
+- IPFS: ipfs://bafybeifzckqpgtfwzfmt5blsgs7w4zc2mi7ui75oratrme776pnchkuwhm
+- 65s still: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/0fa1524a-6ab6-4782-ac64-908e54e83ad1.jpg
