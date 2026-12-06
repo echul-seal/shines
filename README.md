@@ -60,3 +60,17 @@ v4 is kept as `render_v4.py`, v5 also as `render_v5.py`. Rendered with 4 workers
 - 1080p mp4: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/0aaf11c8-592e-4054-8fcc-9ab4bd826dcb.mp4
 - IPFS: ipfs://bafybeihvxohek2oyyn6wj77blhewwlcdf5q7zfg2l2x3pgg7uhuor567ea
 - 68s still: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/efe28257-4977-44dd-a1d1-cdd01446ec7d.jpg
+
+## v6: a flare on the pillar (66.5-70.5s only)
+
+Everything is v5 except one thing: a short swell on the pillar itself. It eases up from about 66.5s, peaks at 68.5s and is back by 70.5s, then falls into v5's lavender glow. The pillar's own halo lifts (`FL_H` 1.2x at the peak) and a soft bloom sits on the pillar body (`FL_A` 0.32). The bloom is gated off above the pillar's top so the sky doesn't light, and it never touches the horizon. The reflection answers about 0.8s later (+35%, `FL_R`) so the eye goes up to the pillar and then back down to the water. Nothing clips: the frame peaks at 254 at 68-68.5s, with 0 pixels at 255.
+
+Review passes (frames 64-75s): pass 1 (`FL_A` 0.9, `FL_H` 2.0) blew the core to flat white (935 px at 255) and leaked bloom into the sky above the pillar. Pass 2 halved it, gated the bloom and added the reflection answer, but 8 px still clipped. Pass 3 trimmed it to the values above.
+
+v6 is also kept as `render_v6.py`. `v6.sh` is `resume.sh` without the keepalive tail, 4 workers. Full render took 42 min on a vm402 box.
+
+- 1080p mp4: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/1d06bc01-72bf-4088-8f35-3571c58bb767.mp4
+- IPFS: ipfs://bafybeiaxex54alslpe3ajt4rity3hsfon6ti52fjatwsyoij7nlm2j5em4
+- 68.5s still: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/8b22358b-df5b-45fc-acef-67396f13c6bd.jpg
+- v5 over v6 strip, 55-75s: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/be885189-6d8d-4e80-82da-c82c99098fbd.jpg
+- v5 | v6 side by side, 55-75s: https://renders.heyseal.ai/deliverables/3af6dff4-961b-47d5-840c-77eaf506f998/ef62fdb2-eb50-4ea1-9125-ccf5f30fa111.mp4

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Shines: a code-made film after Mariko Mori.  v5
+v6: v5 plus a brief local flare on the pillar (66.5-70.5s).
 Lights on a dark sea follow one rule (the swarmalator rule: each light moves and pulses;
 lights in step attract, any two repel up close, and they pull each other's pulse).
 Four numbers of that rule change over the film. Everything else is read off the lights:
@@ -83,6 +84,10 @@ TAPP = np.sort(rng0.uniform(1.5, 15.0, N))[rng0.permutation(N)]
 def cam_z(t): return 6.5 * smooth(t / DUR)
 def parting(t): return ramp(t, 61, 74) ** 1.4
 def soft(t): return float(ramp(t, 55, 60))
+FL_A = float(os.environ.get('FL_A', 0.32)); FL_H = float(os.environ.get('FL_H', 1.2)); FL_R = float(os.environ.get('FL_R', 0.35)); FL_W = float(os.environ.get('FL_W', 2.4))
+def flare(t):
+    """v6: a brief swell of the pillar's own light: up from 66.5s, peak 68.5s, back by 70.5s"""
+    return float(ramp(t, 66.5, 68.5) * (1 - ramp(t, 68.5, 70.5)))
 
 def pillar_spot():
     X, TH, WW = sim()
@@ -272,7 +277,13 @@ def frame(t, W, H):
                 _PL['layer'] = GL; _PL['sg'] = max(0.5, 0.6 * hw); _PL['sv'] = sv
             # v5: no hole with a hard edge at |u|=1, and it fades out into the base like the pillar does (the old one cut off flat there)
             halo = np.exp(-np.clip(np.abs(u) - 1, 0, None) * 1.2) * smooth(np.abs(u)) * capv * dis * (Yp <= base)
-            img[y0:y1, x0:x1] += (0.18 * ip * halo)[..., None] * col
+            img[y0:y1, x0:x1] += (0.18 * ip * (1 + FL_H * flare(t)) * halo)[..., None] * col
+            fl = flare(t)
+            if fl > 0:
+                # v6: a local flare, a soft bloom around the pillar's body only; it fades into the base like the pillar, so the horizon is not lit
+                mid = top + 0.45 * ht
+                bloom = np.exp(-(u / FL_W) ** 2) * np.exp(-((Yp - mid) / (0.75 * ht)) ** 2) * dis * smooth((base - Yp) / (0.15 * ht + 1)) * smooth((Yp - top + 0.25 * ht) / (0.35 * ht + 1))  # pass 2: kept off the sky above the pillar's top
+                img[y0:y1, x0:x1] += (FL_A * fl * ip * bloom)[..., None] * (PEARL * 0.5 + PINK * 0.3 + LAV * 0.2)
             # reflection, broken by the ripples
             hrf = HNfull[y0:y1, x0:x1]
             ur = (Xp - cx - 0.6 * hw * hrf) / (1.3 * hw)
@@ -281,7 +292,7 @@ def frame(t, W, H):
             if sv > 0:
                 ars = np.exp(-2.2 * ur * ur) * np.clip(1 - vr, 0, 1) ** 1.5 * smooth((Yp - base) / (0.12 * ht + 1))
                 ar = ar * (1 - sv) + ars * sv
-            img[y0:y1, x0:x1] += (0.5 * ip * ar * (0.7 + 0.3 * hrf))[..., None] * col
+            img[y0:y1, x0:x1] += (0.5 * ip * (1 + FL_R * flare(t - 0.8)) * ar * (0.7 + 0.3 * hrf))[..., None] * col  # v6: the reflection answers the flare a beat later, so the eye goes back down to it
     if _PL.get('layer') is not None:
         from scipy.ndimage import gaussian_filter, zoom
         GL = _PL.pop('layer'); sg = _PL['sg']; svp = _PL['sv']
